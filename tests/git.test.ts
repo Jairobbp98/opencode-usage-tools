@@ -46,7 +46,7 @@ test("Git interpreta estado, detecta el remoto de la rama y omite credenciales",
     assert.equal(await localGit({ RunAsync: async () => ({ ok: false }) }, "E:/Dev/test"), null);
 });
 
-test("Git adapta el último commit al ancho y conserva el título completo en el panel", async () => {
+test("Git adapta el commit al ancho y conserva rama y título en ayuda y panel", async () => {
     let branch = "main";
     let oid = "a".repeat(40);
     let subject: string | undefined = "Primer commit";
@@ -64,7 +64,7 @@ test("Git adapta el último commit al ancho y conserva el título completo en el
             return { ok: stdout != null, stdout };
         }
     };
-    const window = testWindow({ process });
+    const window = testWindow({ preferences: { clockVisible: false }, process });
     await window.route(location);
     const visible = (width: number): string => {
         const barChildren = childrenOf(window.bar(width));
@@ -73,26 +73,30 @@ test("Git adapta el último commit al ancho y conserva el título completo en el
         const gitButton = requireNode(gitChildren[0]);
         return JSON.stringify(childrenOf(gitButton));
     };
-    assert.match(visible(600), /aaaaaaaa.*Primer commit/);
-    assert.match(visible(380), /aaaaaaaa/);
-    assert.doesNotMatch(visible(380), /Primer commit/);
-    assert.doesNotMatch(visible(260), /aaaaaaaa|Primer commit/);
+    assert.match(visible(600), /main.*aaaaaaaa/);
+    assert.match(control(window.bar(600), "usage-git")!.label!, /Primer commit/);
+    assert.doesNotMatch(visible(600), /Primer commit/);
+    assert.match(visible(380), /main/);
+    assert.doesNotMatch(visible(220), /aaaaaaaa/);
+    assert.match(visible(220), /main/);
+    assert.match(visible(110), /"main"/);
 
     oid = "b".repeat(40);
     subject = "Nuevo commit";
     await window.route(location);
-    assert.match(visible(600), /bbbbbbbb.*Nuevo commit/);
+    assert.match(visible(600), /bbbbbbbb/);
     branch = "feature";
     oid = "c".repeat(64);
     subject = "Título de otra rama";
     await window.route(location);
-    assert.match(visible(600), /feature.*cccccccc.*Título de otra rama/);
+    assert.match(visible(600), /feature.*cccccccc/);
+    assert.match(control(window.bar(600), "usage-git")!.label!, /Título de otra rama/);
     assert.match(JSON.stringify(window.panels.git.render()), /Último commit · cccccccc.*Título de otra rama/);
 
     subject = undefined;
     await window.route(location);
     assert.match(visible(600), /feature.*cccccccc/);
-    assert.doesNotMatch(visible(600), /Título de otra rama/);
+    assert.doesNotMatch(control(window.bar(600), "usage-git")!.label!, /Título de otra rama/);
     oid = "(initial)";
     await window.route(location);
     assert.match(visible(600), /feature/);

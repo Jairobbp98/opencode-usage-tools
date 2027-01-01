@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Interactive preview of Usage Bottom Bar and Behavior for OpenCode Usage Tools, using sample data only.">
+  <meta name="description" content="Interactive preview of Usage Bottom Bar, Date &amp; Clock, and Behavior for OpenCode Usage Tools, using sample data only.">
   <title>OpenCode Usage Tools · Preview</title>
   <link rel="icon" href="assets/icon.svg">
   <link rel="stylesheet" href="preview/preview.css">
@@ -26,12 +26,13 @@
     <div class="page-width" id="top">
       <section class="page-intro" aria-labelledby="page-title">
         <div>
-          <h1 id="page-title">Usage and behavior.</h1>
+          <h1 id="page-title">Usage, clock and behavior.</h1>
           <p class="page-note">Interactive preview · sample data only.</p>
         </div>
         <!-- Jump links stay static for no-script discoverability; add one alongside each future tool card. -->
         <nav class="jump-links" aria-label="Tools">
           <a href="#usage-bottom-bar"><span class="icon icon-tools" aria-hidden="true"></span>Usage Bottom Bar</a>
+          <a href="#date-clock"><span class="icon icon-clock" aria-hidden="true"></span>Date &amp; Clock</a>
           <a href="#behavior"><span class="icon icon-info" aria-hidden="true"></span>Behavior</a>
         </nav>
       </section>
@@ -69,11 +70,13 @@
                     </div>
 
                     <nav class="bottom-bar" id="bottom-bar-demo" aria-label="Project status and usage demo">
-                      <button class="branch" id="branch-button" type="button" commandfor="git" command="toggle-popover" aria-label="Git · feature/subscriptions">
+                      <button class="branch" id="branch-button" type="button" commandfor="git" command="toggle-popover" aria-label="Git · feature/date-clock-and-bottom-bar-improvements" title="feature/date-clock-and-bottom-bar-improvements · 9c4e2a1 · Share the bottom bar with Date &amp; Clock">
                         <span class="icon icon-branch" aria-hidden="true"></span>
-                        <span class="branch-label">feature/subscriptions</span>
+                        <span class="branch-label">feature/date-clock-and-bottom-bar-improvements</span>
                         <b class="dirty" aria-hidden="true">•</b>
+                        <span class="branch-commit" id="branch-commit" aria-hidden="true" hidden>9c4e2a1</span>
                       </button>
+                      <span class="bar-clock" id="main-bar-clock" dir="ltr"></span>
                       <div class="quota-controls">
                         <button id="preferences-button" type="button" commandfor="preferences" command="toggle-popover" aria-label="Usage Tools settings">
                           <span class="icon icon-settings" aria-hidden="true"></span>
@@ -81,6 +84,85 @@
                       </div>
                     </nav>
                   </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="tool-card" id="date-clock" aria-labelledby="clock-title">
+            <div class="tool-info">
+              <div class="tool-heading">
+                <span class="tool-mark"><span class="icon icon-clock" aria-hidden="true"></span></span>
+                <h2 id="clock-title">Date &amp; Clock</h2>
+              </div>
+              <p class="tool-purpose">Show your local date and time on the left, in the center, or on the right of the bottom bar.</p>
+              <a class="tool-docs" href="docs/date-clock.md" aria-label="Date &amp; Clock documentation"><span class="icon icon-link" aria-hidden="true"></span>Docs</a>
+            </div>
+
+            <div class="tool-demo">
+              <div class="demo-frame">
+                <div class="clock-stage">
+                  <div class="clock-controls" role="group" aria-label="Clock display options">
+                    <div class="clock-fields">
+                      <div class="clock-field">
+                        <label for="clock-hour-format">Hour format</label>
+                        <select id="clock-hour-format" name="clock-hour-format">
+                          <option value="24" selected>24-hour</option>
+                          <option value="12">12-hour</option>
+                        </select>
+                      </div>
+                      <div class="clock-field">
+                        <label for="clock-precision">Precision</label>
+                        <select id="clock-precision" name="clock-precision">
+                          <option value="HH:MM" selected>HH:MM</option>
+                          <option value="HH:MM:SS">HH:MM:SS</option>
+                        </select>
+                      </div>
+                      <div class="clock-field">
+                        <label for="clock-position">Position</label>
+                        <select id="clock-position" name="clock-position">
+                          <option value="left">Left</option>
+                          <option value="center" selected>Center</option>
+                          <option value="right">Right</option>
+                        </select>
+                      </div>
+                      <div class="clock-field">
+                        <label for="clock-date-format">Date format</label>
+                        <select id="clock-date-format" name="clock-date-format">
+                          <option value="regional" selected>Regional</option>
+                          <option value="DMY">DD/MM/YYYY</option>
+                          <option value="MDY">MM/DD/YYYY</option>
+                          <option value="YMD">YYYY-MM-DD</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="clock-toggles">
+                      <div class="clock-toggle">
+                        <input id="clock-show-date" name="clock-show-date" type="checkbox" checked>
+                        <label for="clock-show-date">Show date</label>
+                      </div>
+                      <div class="clock-toggle">
+                        <input id="clock-show-time" name="clock-show-time" type="checkbox" checked>
+                        <label for="clock-show-time">Show time</label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="clock-bar-wrap">
+                    <div class="clock-sample-bar" id="clock-sample-bar" data-position="center" role="group" aria-label="Bottom bar clock sample">
+                      <span class="sample-branch" aria-hidden="true">
+                        <span class="icon icon-branch"></span>
+                        <span class="sample-branch-label">feature/date-clock</span>
+                        <b class="dirty">•</b>
+                      </span>
+                      <span class="sample-quotas" aria-hidden="true">
+                        <span class="sample-chip"><i class="quota-track" style="--v:48%;--ink:var(--good);background:linear-gradient(to right,var(--ink) var(--v),var(--track) var(--v))"></i><span>48%</span></span>
+                        <span class="sample-chip"><i class="quota-track" style="--v:32%;--ink:var(--good);background:linear-gradient(to right,var(--ink) var(--v),var(--track) var(--v))"></i><span>32%</span></span>
+                      </span>
+                      <time class="sample-clock" id="clock-sample-clock" dir="ltr"></time>
+                    </div>
+                  </div>
+                  <p class="clock-empty-note" id="clock-empty-note" role="status" hidden>Turn on date or time to show the clock.</p>
                 </div>
               </div>
             </div>
@@ -139,7 +221,8 @@
 
   <section class="bar-popover" id="git" popover role="dialog" aria-label="Git repository details (sample)">
     <strong class="panel-title">demo-store</strong>
-    <div class="panel-row"><span class="icon icon-branch" aria-hidden="true"></span><span>feature/subscriptions</span></div>
+    <div class="panel-row"><span class="icon icon-branch" aria-hidden="true"></span><span>feature/date-clock-and-bottom-bar-improvements</span></div>
+    <div class="panel-row git-commit-row"><code>9c4e2a1</code><span>Add Date &amp; Clock and share the bottom bar</span></div>
     <div class="panel-row"><span class="icon icon-link" aria-hidden="true"></span><span>origin · github.com/example/demo-store</span></div>
     <div class="panel-row git-state-row"><span class="icon icon-dot" aria-hidden="true"></span><span class="git-state">Uncommitted changes</span></div>
   </section>

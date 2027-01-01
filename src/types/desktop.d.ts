@@ -31,11 +31,11 @@ export interface Tool {
     render(): unknown
 }
 
-export type ToolSetup<Context, UI, Task> = (environment: {
+export type ToolSetup<Context, UI, Task, Extra extends object = object> = (environment: {
     ctx: Context
     ui: UI
     task: Task
     t(key: string): string
     refresh(): void
     open(id: string): void
-}) => Tool
+} & Extra) => Tool

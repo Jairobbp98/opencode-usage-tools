@@ -4,7 +4,7 @@
 
 # OpenCode Usage Tools
 
-Track Git and AI usage, and edit global instructions in OpenCode Desktop.
+Track Git and AI usage, show a local date and clock, and edit global instructions in OpenCode Desktop.
 
 [**Install**](#installation) · [Tools](#tools) · [Preview](preview.html) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/Jairobbp98/opencode-usage-tools/issues)
 
@@ -15,6 +15,7 @@ Track Git and AI usage, and edit global instructions in OpenCode Desktop.
 ## Tools
 
 - [**Usage Bottom Bar**](docs/usage-bottom-bar.md) — See your Git status and AI quotas, check reset times, and refresh usage.
+- [**Date & Clock**](docs/date-clock.md) — Show your local date and time in the bottom bar with 12/24-hour, `HH:MM`/`HH:MM:SS`, and left, center, or right placement.
 - [**Behavior**](docs/behavior.md) — Edit your global `AGENTS.md` in **Settings → Usage Tools** with automatic saves.
 
 ## Installation
@@ -50,7 +51,7 @@ Use Node.js 22.18 or later and run `npm ci` in the repository root. Edit the Typ
 
 Commit the generated JavaScript in `gui/` and `preview/preview.js` with any changes to their TypeScript sources. Keeping it in Git lets Desktop load the plugin directly from GitHub without installing development dependencies or compiling it.
 
-Open `preview.html` from a local checkout in a browser to try Usage Bottom Bar and Behavior with sample data. To test the plugin itself, load the built `gui/` directory in an isolated Desktop profile.
+Open `preview.html` from a local checkout in a browser to try Usage Bottom Bar, Date & Clock, and Behavior with sample data. To test the plugin itself, load the built `gui/` directory in an isolated Desktop profile.
 
 When adding a tool, give it a card in the preview with a short description, a link to its guide, and an isolated sample.
 

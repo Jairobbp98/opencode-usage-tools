@@ -4,6 +4,9 @@
 
 - Migrated the Desktop plugin, local Behavior helper, preview, and tests to strict TypeScript. The GitHub installation still ships ready-to-load JavaScript.
 - Redesigned the browser preview as a two-tool showcase with interactive demos for Usage Bottom Bar and Behavior.
+- Widened the space available to Git branches and prioritized the branch name over the commit hash. The commit subject stays in the branch tooltip and Git panel instead of crowding the branch.
+- Added the Date & Clock tool with left, center (default), or right placement; 12/24-hour and `HH:MM`/`HH:MM:SS` formats; date format options; and independent visibility.
+- Quota cards now show the exact reset time alongside the countdown: time of day (and today/tomorrow) for short windows, and weekday, date, and time for weekly or monthly windows. Exact reset times share Date & Clock's 12/24-hour setting.
 
 ## [2.0.0](https://github.com/Jairobbp98/opencode-usage-tools/releases/tag/v2.0.0)
 

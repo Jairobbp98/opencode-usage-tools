@@ -150,6 +150,7 @@ code {
 .icon-link { --icon: url("../gui/icons/usage-link.svg"); }
 .icon-check { --icon: url("../gui/icons/usage-check.svg"); }
 .icon-dot { --icon: url("../gui/icons/usage-dot.svg"); }
+.icon-clock { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
 
 /* Header */
 
@@ -192,6 +193,12 @@ code {
   inline-size: 30px;
   block-size: 30px;
   border-radius: 9px;
+}
+
+.brand > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .theme-toggle {
@@ -452,7 +459,9 @@ main:focus {
 .bar-demo {
   inline-size: 100%;
   max-inline-size: 660px;
+  min-inline-size: 0;
   margin-inline: auto;
+  container: bar-demo / inline-size;
 }
 
 .composer-mock {
@@ -502,9 +511,9 @@ main:focus {
 }
 
 .bottom-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 5px;
   min-inline-size: 0;
   min-block-size: 38px;
@@ -513,7 +522,6 @@ main:focus {
   border: 1px solid var(--border);
   border-radius: 11px;
   background: var(--surface);
-  container-type: inline-size;
 }
 
 .bottom-bar button {
@@ -560,13 +568,15 @@ main:focus {
 }
 
 .bottom-bar .branch {
-  flex: 0 1 auto;
+  justify-self: start;
   min-inline-size: 0;
-  max-inline-size: 42%;
+  max-inline-size: 100%;
+  overflow: hidden;
   padding-inline: 6px;
 }
 
 .branch-label {
+  flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -578,6 +588,29 @@ main:focus {
   color: var(--warn);
   font-size: 14px;
   line-height: 1;
+}
+
+.branch-commit {
+  flex: none;
+  margin-inline-start: 2px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1;
+}
+
+.bar-clock {
+  justify-self: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .bottom-bar .icon {
@@ -599,8 +632,20 @@ main:focus {
   flex: none;
 }
 
+.bottom-bar .quota-controls {
+  justify-self: end;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .bottom-bar .quota-button {
+  flex: none;
   padding-inline: 6px;
+}
+
+.bottom-bar .quota-button .status-label,
+.bottom-bar .quota-button .quota-track {
+  display: none;
 }
 
 .quota-value {
@@ -624,35 +669,6 @@ main:focus {
   padding-inline: 6px;
 }
 
-@container (max-width: 490px) {
-  .quota-button .status-label,
-  .quota-button .quota-track {
-    display: none;
-  }
-
-  .quota-controls {
-    gap: 1px;
-  }
-}
-
-@container (max-width: 340px) {
-  .bottom-bar .branch {
-    max-inline-size: 40%;
-    gap: 4px;
-    padding-inline: 4px;
-  }
-
-  .bottom-bar .quota-button,
-  .bottom-bar #preferences-button {
-    gap: 3px;
-    padding-inline: 3px;
-  }
-
-  .quota-controls {
-    gap: 0;
-  }
-}
-
 @media (pointer: coarse) {
   .bottom-bar button {
     min-block-size: 44px;
@@ -662,6 +678,49 @@ main:focus {
   .bottom-bar #preferences-button {
     justify-content: center;
     min-inline-size: 44px;
+  }
+}
+
+@container bar-demo (max-width: 559px) {
+  .bottom-bar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px;
+  }
+
+  .bottom-bar .bar-clock {
+    justify-self: end;
+  }
+
+  .bottom-bar .quota-button,
+  .bottom-bar #preferences-button {
+    min-inline-size: 28px;
+  }
+
+  .quota-controls {
+    gap: 1px;
+  }
+}
+
+@container bar-demo (max-width: 420px) {
+  .quota-button .quota-value {
+    display: none;
+  }
+
+  .bottom-bar .branch {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .bottom-bar .quota-button,
+  .bottom-bar #preferences-button {
+    justify-content: center;
+    gap: 3px;
+    min-inline-size: 24px;
+    padding-inline: 3px;
+  }
+
+  .quota-controls {
+    gap: 0;
   }
 }
 
@@ -730,6 +789,15 @@ main:focus {
 
 .git-state-row .icon {
   color: var(--warn);
+}
+
+.git-commit-row {
+  padding-inline-start: 20px;
+}
+
+.git-commit-row code {
+  flex: none;
+  color: var(--text);
 }
 
 .bar-popover fieldset {
@@ -817,6 +885,11 @@ main:focus {
   font-size: 11.5px;
 }
 
+.bar-popover small.reset-at {
+  margin-block-start: 2px;
+  color: var(--text-soft);
+}
+
 .panel-footer {
   display: flex;
   align-items: center;
@@ -855,6 +928,264 @@ main:focus {
 .icon-button .icon {
   inline-size: 14px;
   block-size: 14px;
+}
+
+/* Date & Clock demo */
+
+.clock-stage {
+  padding: clamp(16px, 2.6vw, 24px);
+  background:
+    radial-gradient(80% 100% at 50% 115%, var(--accent-soft), transparent 65%),
+    var(--surface-2);
+}
+
+.clock-controls {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 660px;
+  margin: 0 auto 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.clock-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+  gap: 10px;
+}
+
+.clock-field {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.clock-field label,
+.clock-toggle label {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.clock-field select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 32px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.clock-field select:hover {
+  border-color: var(--accent-border);
+}
+
+.clock-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.clock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 28px;
+  cursor: pointer;
+}
+
+.clock-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.clock-toggle label {
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.clock-bar-wrap {
+  inline-size: 100%;
+  max-inline-size: 660px;
+  min-inline-size: 0;
+  margin-inline: auto;
+  container: clock-sample / inline-size;
+}
+
+.clock-sample-bar {
+  display: grid;
+  grid-template-areas: "git clock quotas";
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  min-block-size: 38px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.clock-sample-bar[data-position="left"] {
+  grid-template-areas: "clock git quotas";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.clock-sample-bar[data-position="right"] {
+  grid-template-areas: "git quotas clock";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.clock-sample-bar[data-clock-hidden="true"] {
+  grid-template-areas: "git quotas";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.sample-branch {
+  grid-area: git;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  padding: 5px 7px;
+  border-radius: 6px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sample-branch .icon {
+  inline-size: 13px;
+  block-size: 13px;
+}
+
+.sample-branch-label {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sample-quotas {
+  grid-area: quotas;
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.sample-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 5px 7px;
+  border-radius: 6px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sample-chip .quota-track {
+  display: block;
+  flex: none;
+  inline-size: 24px;
+  block-size: 3px;
+  border-radius: 999px;
+}
+
+.sample-clock {
+  grid-area: clock;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.clock-sample-bar[data-position="center"] .sample-clock {
+  justify-self: center;
+}
+
+.clock-sample-bar[data-position="left"] .sample-clock {
+  justify-self: start;
+}
+
+.clock-sample-bar[data-position="right"] .sample-clock {
+  justify-self: end;
+}
+
+@container clock-sample (max-width: 479px) {
+  .clock-sample-bar,
+  .clock-sample-bar[data-position="center"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 50%) minmax(0, 1fr);
+  }
+
+  .clock-sample-bar[data-position="left"] {
+    grid-template-columns: minmax(0, 52%) minmax(0, 1fr) auto;
+  }
+
+  .clock-sample-bar[data-position="right"] {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 52%);
+  }
+
+  .clock-sample-bar[data-clock-hidden="true"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sample-branch {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .sample-quotas {
+    gap: 3px;
+  }
+
+  .sample-chip {
+    padding: 5px 4px;
+  }
+
+  .sample-chip > span {
+    display: none;
+  }
+
+  .sample-chip .quota-track {
+    inline-size: 14px;
+  }
+}
+
+.clock-empty-note {
+  max-inline-size: 660px;
+  margin: 8px auto 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* Behavior demo */
@@ -1080,6 +1411,7 @@ main:focus {
   }
 
   .bar-stage,
+  .clock-stage,
   .behavior-stage {
     padding: 14px 10px;
   }
@@ -1132,6 +1464,10 @@ main:focus {
 
   .composer-footer {
     font-size: 11px;
+  }
+
+  .clock-controls {
+    padding: 10px;
   }
 }
 

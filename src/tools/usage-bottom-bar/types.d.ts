@@ -1,4 +1,5 @@
 // Desktop 1.14 services and domain values used by Usage Bottom Bar.
+import type { BottomBarController } from "../../core/bottom-bar"
 export type AccountId = "codex" | "claude" | "go"
 
 export interface Account {
@@ -306,6 +307,8 @@ export interface BottomBarOptions {
     ui: Ui
     task: TaskService
     open(id: string): void
+    refresh(): void
+    bar: BottomBarController
 }
 
 export interface ToolModule {
