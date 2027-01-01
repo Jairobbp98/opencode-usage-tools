@@ -1,8 +1,9 @@
 import type { SettingsContext, SettingsUI, Tool, ToolSetup } from "../types/desktop"
 
-function settings<Context extends SettingsContext, UI extends SettingsUI, Task>(
+function settings<Context extends SettingsContext, UI extends SettingsUI, Task, Extra extends object = object>(
     ctx: Context, ui: UI, task: Task,
-    [first, ...rest]: [ToolSetup<Context, UI, Task>, ...ToolSetup<Context, UI, Task>[]]
+    [first, ...rest]: [ToolSetup<Context, UI, Task, Extra>, ...ToolSetup<Context, UI, Task, Extra>[]],
+    extras: Extra
 ) {
     const changed = ctx.CreateSignal()
     const i18n = ctx.GetService("I18n")
@@ -18,7 +19,7 @@ function settings<Context extends SettingsContext, UI extends SettingsUI, Task>(
         select(tools.find(tool => tool.id === id))
         ctx.GetService("Layout").OpenSettings("usage-tools")
     }
-    const environment = {ctx,ui,task,t,refresh,open}
+    const environment = {ctx,ui,task,t,refresh,open,...extras}
     let active = first(environment)
     const tools = [active, ...rest.map(setup => setup(environment))]
     ctx.AddSettingsPage({

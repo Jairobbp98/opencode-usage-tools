@@ -2,6 +2,7 @@ import settings = require("./settings")
 import providers = require("./providers")
 import limits = require("./limits")
 import git = require("./git")
+import * as datetime from "../../core/datetime"
 import type {
     Account,
     AccountId,
@@ -32,7 +33,7 @@ const providerAccounts = new Map<string, AccountId>([
     ["openai", "codex"], ["openai-codex", "codex"], ["anthropic", "claude"], ["opencode-go", "go"],
 ])
 
-function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
+function bottomBar({ ctx, ui, task, open, refresh: refreshSettings, bar }: BottomBarOptions): ToolModule {
     const theme = ctx.GetService("Theme")
     const popover = ctx.GetService("Popover")
     const system = ctx.GetService("System")
@@ -59,10 +60,11 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
         ["Sonnet", "Opus"].includes(w.label) ? `${w.label} · ${t("weekly")}` : t(w.label)
     const timeLeft = (w: UsageRow): string =>
         duration(Math.ceil(((w.reset ?? 0) - now()) / 60000), i18n)
-    const text = (s: string, color = "text-base", size = 12): UiNode => ui.text(s, { color, size })
+    const text = (s: string, color = "text-base", size = 12, extra: UiProps = {}): UiNode =>
+        ui.text(s, { color, size, ...extra })
     const row: UiProps = { align: "center", justify: "between", gap: 8 }
     const icon = (a: Account, size = 18): UiNode => ui.image({
-        src: `icons/${a.icon}-${theme.IsDark() ? "dark" : "light"}.svg`, w: size, h: size,
+        src: `icons/${a.icon}-${theme.IsDark() ? "dark" : "light"}.svg`, w: size, h: size, shrink: false,
     }, text(a.title[0]!))
 
     const isLocal = (key: string | undefined): boolean =>
@@ -191,6 +193,7 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
         return update(account, "reply")
     })
     store.Changed.Connect(value => {
+        const previous = prefs
         prefs = { ...defaults, ...value }
         if (!prefs.visible || !prefs.afterReply) runningTurns.clear()
         for (const a of accounts) {
@@ -200,15 +203,19 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
             }
         }
         changed.Fire()
-        task.defer(refresh)
-        task.defer(refreshGit)
+        refreshSettings()
+        // Clock-only preference writes share this store and must not trigger Git or quota refreshes.
+        const quotaRefreshNeeded = prefs.visible !== previous.visible || prefs.interval !== previous.interval ||
+            accounts.some(a => prefs[a.id] !== previous[a.id])
+        if (quotaRefreshNeeded) task.defer(refresh)
+        if (prefs.visible !== previous.visible) task.defer(refreshGit)
     })
     theme.Changed.Connect(() => changed.Fire())
     i18n.Changed.Connect(() => changed.Fire())
 
     function track(w: UsageRow, width: number | string, h = 4): UiNode {
         const pct = w ? (prefs.remaining ? 100 - w.used : w.used) : 0
-        return ui.row({ w: width, h, fill: "border-strong", radius: h, clip: true },
+        return ui.row({ w: width, h, fill: "border-strong", radius: h, clip: true, shrink: false },
             pct ? [ui.box({ w: `${pct}%`, h, fill: color(w.used), radius: h })] : [])
     }
     function barButton(key: string, label: string, onPress: () => void, children: unknown, props: UiProps = {}): UiNode {
@@ -221,17 +228,21 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
         popover.Toggle({ id, anchorKey: key, triggerKey: key, side: "top", align, gap: 6 })
     }
     function chip(a: Account, width: number): UiNode {
-        const w = states[a.id]!.rows![0]!
+        const rowData = states[a.id]!.rows![0]!
+        const budget = Math.max(28, Math.floor(width))
         const key = `usage-${a.id}`
-        const value = percent(w)
-        const label = `${a.title} · ${labelFor(w)} · ${units()}: ${value}`
-        const children: UiNode[] = [icon(a, 13)]
-        if (width >= 119) children.push(text(a.title, "text-weak"))
-        if (prefs.bars && width >= 156) children.push(track(w, 30, 3))
-        children.push(text(value, "text-strong"))
-        if (prefs.resets && w.reset && width >= 245)
-            children.push(text(`↻ ${timeLeft(w)}`, "text-weak"))
-        return barButton(key, label, () => toggle(a.id, key), children)
+        const value = percent(rowData)
+        const label = `${a.title} · ${labelFor(rowData)} · ${units()}: ${value}`
+        const children: UiNode[] = []
+        if (budget >= 60) children.push(icon(a, 13))
+        if (budget >= 136) children.push(text(a.title, "text-weak", 12, { noWrap: true, shrink: false }))
+        if (prefs.bars && budget >= 174) children.push(track(rowData, 30, 3))
+        children.push(text(value, "text-strong", 12, { noWrap: true, shrink: false }))
+        if (prefs.resets && rowData.reset && budget >= 252)
+            children.push(text(`↻ ${timeLeft(rowData)}`, "text-weak", 12, { noWrap: true, shrink: false }))
+        return barButton(key, label, () => toggle(a.id, key), children, {
+            maxW: budget, shrink: true, minW: 28, px: budget < 64 ? 4 : 7, gap: budget < 80 ? 4 : 5,
+        })
     }
     const gitBranch = (repo: GitRepository): string => repo.branch || t("detached")
     const gitStatus = (repo: GitRepository): string => t(repo.dirty == null ? "gitUnknown" : repo.dirty ? "gitDirty" : "gitClean")
@@ -261,52 +272,55 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
         ])
     }
 
-    ctx.AddSlot({
-        id: "meters", at: "window.bottom", render(_view, props) {
-            // Quotas belong to the local installation, independently of the chat's server key.
-            if (!prefs.visible) return null
-            const active = accounts.filter(a => prefs[a.id] && states[a.id]?.rows?.length)
-            const width = props.width || 600
-            const [repo] = repositories
-            const multi = repositories.length > 1
-            const gitMaxWidth = !multi && repo?.commitSubject ? Math.min(340, Math.max(220, width - 64 - active.length * 156)) : 220
-            const gitWidth = repo ? Math.min(gitMaxWidth, Math.max(30, width - 64 - active.length * 63), width * 0.42) : 0
-            const available = (width - gitWidth - 64) / Math.max(1, active.length)
-            const gitLabel = multi ? gitCount() : repo ? gitBranch(repo) : ""
-            const gitHelp = multi ? gitLabel : [gitLabel, repo?.dirty && gitStatus(repo), repo?.commit, repo?.commitSubject]
-                .filter(Boolean).join(" · ")
-            const showCommit = !multi && repo?.commit && gitWidth >= 135
-            const git = repo ? [barButton("usage-git", `Git · ${gitHelp}`, () => {
-                if (popover.IsOpen("git-details")) popover.Close()
-                else popover.Toggle({ id: "git", ...gitAnchor })
-            }, [
-                gitIcon(multi ? "repository" : "branch"),
-                ...(gitWidth >= 68 || (multi && gitWidth >= 42) ? [ui.text(
-                    gitWidth >= 110 || !multi ? gitLabel : i18n.Number(repositories.length),
-                    { size: 12, noWrap: true, truncate: true, shrink: true, minW: 0, dir: multi ? undefined : "ltr" })] : []),
-                ...(multi && gitWidth >= 110 ? [gitIcon("chevron", "icon-weak", 11)] : []),
-                ...(!multi && repo.dirty ? [gitIcon("dot", "status-warning", 9)] : []),
-                ...(showCommit ? [
-                    ui.box({ w: 1, h: 10, fill: "border-strong", shrink: false }),
-                    ui.text(repo.commit!, { size: 12, color: "text-weak", noWrap: true, shrink: false, dir: "ltr" }),
-                    ...(repo.commitSubject && gitWidth >= 182 ? [
-                        ui.text(repo.commitSubject, {
-                            size: 12, color: "text-weak", noWrap: true, truncate: true,
-                            minW: 0, maxW: gitWidth - 145, shrink: true,
-                        }),
-                    ] : []),
-                ] : []),
-            ], { maxW: gitWidth, shrink: true })] : []
-            return ui.row({ w: "full", h: 24, justify: "between", align: "center", px: 5, gap: 4 }, [
-                ui.row({ align: "center", minW: 0, shrink: true }, git),
-                ui.row({ align: "center", gap: width < 300 ? 0 : 4 }, [
-                    ...active.map(a => chip(a, available)),
-                    barButton("usage-settings", t("preferences"), () => open("usage-bottom-bar"), [
-                        ui.icon("usage-settings", { size: 14, color: "icon-weak" }),
-                    ], { px: 4 }),
-                ]),
-            ])
-        },
+    const activeAccounts = (): Account[] =>
+        accounts.filter(a => Boolean(prefs[a.id] && states[a.id]?.rows?.length))
+    const estimateText = (value: string): number => {
+        let result = 0
+        for (const char of value) result += (char.codePointAt(0) ?? 0) > 0x2e7f ? 11 : 6.8
+        return result
+    }
+    function renderGit(maxWidth: number): UiNode | null {
+        const [repo] = repositories
+        if (!repo || !prefs.visible) return null
+        const budget = Math.max(40, Math.floor(maxWidth))
+        const multi = repositories.length > 1
+        const gitLabel = multi ? gitCount() : gitBranch(repo)
+        const gitHelp = multi ? gitLabel : [gitLabel, repo.dirty && gitStatus(repo), repo.commit, repo.commitSubject]
+            .filter(Boolean).join(" · ")
+        const dirtyExtra = !multi && repo.dirty ? 14 : 0
+        const multiExtra = multi ? 16 : 0
+        const baseWidth = 32 + estimateText(gitLabel) + dirtyExtra + multiExtra
+        // Priority: full branch, dirty indicator, commit hash. The subject stays in the tooltip and panel.
+        const hashWidth = repo.commit ? estimateText(repo.commit) + 24 : 0
+        const showCommit = Boolean(!multi && repo.commit && budget >= baseWidth + hashWidth)
+        const showDirtyDot = Boolean(!multi && repo.dirty && budget >= 96)
+        const branchTint = repo.dirty && !showDirtyDot ? "status-warning" : "icon-weak"
+        return barButton("usage-git", `Git · ${gitHelp}`, () => {
+            if (popover.IsOpen("git-details")) popover.Close()
+            else popover.Toggle({ id: "git", ...gitAnchor })
+        }, [
+            gitIcon(multi ? "repository" : "branch", branchTint),
+            ui.text(gitLabel, {
+                size: 12, noWrap: true, truncate: true, shrink: true, minW: 20,
+                dir: multi ? undefined : "ltr",
+            }),
+            ...(multi && budget >= 76 ? [gitIcon("chevron", "icon-weak", 11)] : []),
+            ...(showDirtyDot ? [gitIcon("dot", "status-warning", 9)] : []),
+            ...(showCommit ? [
+                ui.box({ w: 1, h: 10, fill: "border-strong", shrink: false }),
+                ui.text(repo.commit!, { size: 12, color: "text-weak", noWrap: true, shrink: false, dir: "ltr" }),
+            ] : []),
+        ], { maxW: budget, shrink: true, minW: 32 })
+    }
+
+    bar.setUsage({
+        visible: () => prefs.visible,
+        activeCount: () => activeAccounts().length,
+        renderGit,
+        renderQuotas: perChipWidth => activeAccounts().map(a => chip(a, perChipWidth)),
+        renderSettings: () => barButton("usage-settings", t("preferences"), () => open("usage-bottom-bar"), [
+            ui.icon("usage-settings", { size: 14, color: "icon-weak", shrink: false }),
+        ], { px: 4, shrink: false, minW: 28 }),
     })
     function panel(width: number, gap: number, children: unknown): UiNode {
         // Some themes supply translucent surfaces; keep editor text from showing through.
@@ -363,6 +377,8 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
     })
 
     const quotaPanelWidth = 278
+    const clockHour12 = (): boolean =>
+        (store.Get() as unknown as Record<string, unknown> | undefined)?.clockHour12 === true
     for (const a of accounts) {
         ctx.AddPopover({
             id: a.id, width: quotaPanelWidth, render() {
@@ -374,10 +390,13 @@ function bottomBar({ ctx, ui, task, open }: BottomBarOptions): ToolModule {
                     text(units(), "text-weak"),
                 ])]
                 for (const w of rows) {
-                    children.push(ui.col({ gap: 6 }, [
+                    children.push(ui.col({ gap: 5 }, [
                         ui.row(row, [text(labelFor(w)), text(percent(w), "text-strong")]),
                         track(w, "full", 5),
-                        ...(w.reset ? [text(t("countdown", { duration: timeLeft(w) }), "text-weak")] : []),
+                        ...(w.reset ? [
+                            text(t("countdown", { duration: timeLeft(w) }), "text-weak"),
+                            text(datetime.formatResetTime(w.reset, w.label, now(), i18n, clockHour12()), "text-weak", 12, { wrap: true }),
+                        ] : []),
                     ]))
                 }
                 if (s.error) children.push(text(t("error"), "text-weak"))

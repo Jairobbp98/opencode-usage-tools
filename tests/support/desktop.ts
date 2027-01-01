@@ -27,6 +27,13 @@ export interface Preferences {
     interval?: number;
     threshold?: number;
     afterReply?: boolean;
+    clockVisible?: boolean;
+    clockShowDate?: boolean;
+    clockShowTime?: boolean;
+    clockHour12?: boolean;
+    clockTimeFormat?: "HH:MM" | "HH:MM:SS";
+    clockPosition?: "left" | "center" | "right";
+    clockDateFormat?: "regional" | "DMY" | "MDY" | "YMD";
 }
 
 export interface SessionRoute {
@@ -64,6 +71,14 @@ export interface UiProps {
     opacity?: string | number;
     border?: string;
     maxW?: number | string;
+    minW?: number | string;
+    w?: number | string;
+    grow?: number;
+    shrink?: boolean;
+    align?: string;
+    justify?: string;
+    truncate?: boolean;
+    noWrap?: boolean;
 }
 
 export interface PopoverSpec {
@@ -105,6 +120,7 @@ export interface WindowState {
     lang: string;
     dark: boolean;
     time: number;
+    offsetMinutes: number;
     calls: number;
     saved?: Preferences;
     popover: PopoverSpec | null;
@@ -133,13 +149,16 @@ export interface TestWindow {
     panels: WindowPanels;
     page: SettingsPage;
     bar(width?: number): UiNode;
+    barOrNull(width?: number): UiNode | null;
     pending: Promise<unknown>[];
     runTimer(seconds: number): unknown;
+    timerDelays(): number[];
     route(next: SessionRoute): unknown;
 }
 
 export interface TestWindowOptions {
     preferences?: Preferences;
+    time?: number;
     session?: SessionRoute | null;
     process?: ProcessService;
     workspace?: WorkspaceService;
@@ -163,8 +182,8 @@ interface DesktopServices {
     I18n: {
         Changed: Listener<unknown>;
         Number(value: number, options?: { style?: string }): string;
-        Date(value: number | undefined, style?: string): string;
-        T(key: string, args?: Record<string, string>): string;
+        Date(value: number | null | undefined, style?: string): string;
+        T(key: string, args?: Record<string, string | number>): string;
     };
     Server: {
         OnEvent(prefix: string, options?: { server?: string }): Listener<ServerEvent>;
@@ -229,13 +248,16 @@ type PluginExecutor = (
 ) => void;
 
 function withListener<T>(): Listener<T> {
-    let listener: ((value: T) => unknown) | undefined;
+    const listeners: Array<(value: T) => unknown> = [];
     return {
         Connect(fn) {
-            listener = fn;
+            listeners.push(fn);
         },
         Fire(value) {
-            return listener?.(value);
+            const results = listeners.map(fn => fn(value));
+            const hasAsync = results.some(result =>
+                result !== null && typeof result === "object" && "then" in result);
+            return hasAsync ? Promise.all(results) : results[results.length - 1];
         }
     };
 }
@@ -330,6 +352,7 @@ export function codexProcess(account: CodexAccount | null): CodexProcessMock {
 export function testWindow(input: TestWindowOptions = {}): TestWindow {
     const {
         preferences = {},
+        time = 0,
         session: initialSession = null,
         process: processService,
         workspace,
@@ -338,7 +361,7 @@ export function testWindow(input: TestWindowOptions = {}): TestWindow {
     } = input;
     let session = initialSession;
     const signal: Listener<unknown> = { Connect() {}, Fire() {} };
-    const state = createState();
+    const state = createState(time);
     const storeChanged = withListener<Preferences>();
     const routedChanged = withListener<SessionRoute>();
     const events: WindowEvents = {
@@ -347,18 +370,57 @@ export function testWindow(input: TestWindowOptions = {}): TestWindow {
     };
     const pending: Promise<unknown>[] = [];
     const panels: Record<string, Panel> = {};
-    const timers = new Map<number, () => unknown>();
+    const timers = new Map<number, Array<() => unknown>>();
     const slots: BottomBarSlot[] = [];
+    const pad2 = (n: number): string => String(n).padStart(2, "0");
+    const monthShort = (lang: string): string[] => lang === "es" ?
+        ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"] :
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const internalI18n = (key: string): string | undefined => {
+        const weekdays = state.lang === "es" ? "dom|lun|mar|mié|jue|vie|sáb" : "Sun|Mon|Tue|Wed|Thu|Fri|Sat";
+        if (key === "intl.date.weekdays.short") return weekdays;
+        if (key === "intl.date.months.short") return monthShort(state.lang).join("|");
+        if (key === "intl.date.time.dayPeriods") {
+            if (state.lang === "es") return Array<string>(24).fill("").join("|");
+            if (state.lang === "ja") return `${Array<string>(12).fill("午前").join("|")}|${Array<string>(12).fill("午後").join("|")}`;
+            return `${Array<string>(12).fill("AM").join("|")}|${Array<string>(12).fill("PM").join("|")}`;
+        }
+        if (key === "intl.date.digits") return "0123456789";
+        if (key === "intl.date.zone.separator") return ":";
+        return undefined;
+    };
 
     const services: DesktopServices = {
         I18n: {
             Changed: signal,
             Number: (value, options) => options ? `${Math.round(value * 100)}%` : String(value),
-            Date: () => "16:20",
+            Date(value, style = "time") {
+                const offset = state.offsetMinutes;
+                const shifted = new Date((value ?? 0) + offset * 60000);
+                const h = shifted.getUTCHours(), m = shifted.getUTCMinutes();
+                if (style === "timeZone") {
+                    const abs = Math.abs(offset);
+                    const sign = offset < 0 ? "-" : "+";
+                    const rest = abs % 60;
+                    return `GMT${sign}${Math.floor(abs / 60)}${rest ? `:${pad2(rest)}` : ""}`;
+                }
+                if (style === "monthDay" || style === "monthDayYear") {
+                    const d = shifted.getUTCDate(), y = shifted.getUTCFullYear();
+                    const mon = monthShort(state.lang)[shifted.getUTCMonth()]!;
+                    const base = state.lang === "es" ? `${d} ${mon}` : `${mon} ${d}`;
+                    if (style === "monthDay") return base;
+                    return state.lang === "es" ? `${base} ${y}` : `${base}, ${y}`;
+                }
+                if (state.lang === "es") return `${pad2(h)}:${pad2(m)}`;
+                return `${h % 12 || 12}:${pad2(m)} ${h < 12 ? "AM" : "PM"}`;
+            },
             T(key, args = {}) {
+                const internal = internalI18n(key);
+                if (internal !== undefined) return internal;
                 const template = readLocale(state.lang)[key] ?? readLocale("en")[key];
                 if (template === undefined) throw new Error(`Missing locale key: ${key}`);
-                return template.replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) => String(args[name]));
+                return template.replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) =>
+                    name in args ? String(args[name]) : "");
             }
         },
         Server: {
@@ -389,7 +451,7 @@ export function testWindow(input: TestWindowOptions = {}): TestWindow {
         Http: http,
         Store: {
             Value: () => ({
-                Get: (): Preferences => state.saved ?? { codex: false, claude: false, ...preferences },
+                Get: (): Preferences => ({ codex: false, claude: false, ...preferences, ...state.saved }),
                 Changed: storeChanged,
                 Set: (value: Preferences) => {
                     state.saved = value;
@@ -445,11 +507,15 @@ export function testWindow(input: TestWindowOptions = {}): TestWindow {
             pending.push(fn());
         },
         delay(seconds, fn) {
-            assert.ok(!timers.has(seconds), `duplicate timer for ${seconds}s`);
-            timers.set(seconds, fn);
+            const list = timers.get(seconds) ?? [];
+            list.push(fn);
+            timers.set(seconds, list);
             return {
                 cancel: () => {
-                    timers.delete(seconds);
+                    const current = timers.get(seconds);
+                    const index = current?.indexOf(fn) ?? -1;
+                    if (current && index >= 0) current.splice(index, 1);
+                    if (current && current.length === 0) timers.delete(seconds);
                 }
             };
         }
@@ -491,11 +557,20 @@ export function testWindow(input: TestWindowOptions = {}): TestWindow {
             if (!rendered) throw new Error("Bottom bar is hidden");
             return rendered;
         },
+        barOrNull(width = 600) {
+            const slot = slots[0];
+            if (!slot) throw new Error("Plugin did not register the bottom bar slot");
+            return slot.render({}, { width, server: "workspace-server" });
+        },
         pending,
         runTimer(seconds) {
-            const fn = timers.get(seconds);
-            timers.delete(seconds);
+            const list = timers.get(seconds);
+            const fn = list?.shift();
+            if (list && list.length === 0) timers.delete(seconds);
             return fn?.();
+        },
+        timerDelays() {
+            return [...timers.keys()];
         },
         route(next) {
             session = next;
@@ -504,7 +579,7 @@ export function testWindow(input: TestWindowOptions = {}): TestWindow {
     };
 }
 
-function createState(): WindowState {
+function createState(time: number): WindowState {
     let state: WindowState;
     const editor: MockEditor = {
         Changed: withListener<string>(),
@@ -517,7 +592,8 @@ function createState(): WindowState {
     state = {
         lang: "es",
         dark: true,
-        time: 0,
+        time,
+        offsetMinutes: -360,
         calls: 0,
         popover: null,
         editor

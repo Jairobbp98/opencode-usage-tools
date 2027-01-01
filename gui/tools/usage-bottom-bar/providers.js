@@ -3,7 +3,7 @@ const limits = require("./limits");
 const record = require("./json");
 // Ask the local CLI for its own quota. No thread, prompt, or token exchange.
 async function readCodex(processService) {
-    const clientInfo = { name: "opencode_usage_tools", title: "OpenCode Usage Tools", version: "2.0.0" };
+    const clientInfo = { name: "opencode_usage_tools", title: "OpenCode Usage Tools", version: "2.1.0" };
     const child = processService.Spawn({
         program: "codex", args: ["app-server"], keepStdin: true, timeout: 15,
         stdin: JSON.stringify({ id: 1, method: "initialize", params: { clientInfo } }) + "\n",

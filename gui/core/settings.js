@@ -1,5 +1,5 @@
 "use strict";
-function settings(ctx, ui, task, [first, ...rest]) {
+function settings(ctx, ui, task, [first, ...rest], extras) {
     const changed = ctx.CreateSignal();
     const i18n = ctx.GetService("I18n");
     const t = (key) => i18n.T(key, {});
@@ -15,7 +15,7 @@ function settings(ctx, ui, task, [first, ...rest]) {
         select(tools.find(tool => tool.id === id));
         ctx.GetService("Layout").OpenSettings("usage-tools");
     }
-    const environment = { ctx, ui, task, t, refresh, open };
+    const environment = { ctx, ui, task, t, refresh, open, ...extras };
     let active = first(environment);
     const tools = [active, ...rest.map(setup => setup(environment))];
     ctx.AddSettingsPage({

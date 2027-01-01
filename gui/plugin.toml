@@ -1,10 +1,10 @@
 # Keep the store namespace from 1.x so upgrades retain preferences.
 id = "usage-bar"
 name = "OpenCode Usage Tools"
-version = "2.0.0"
+version = "2.1.0"
 contract = "1.14"
 entry = "init.js"
-description = "Git status, AI usage limits and a global AGENTS.md editor."
+description = "Git status, AI usage limits, a date & clock bar and a global AGENTS.md editor."
 capabilities = ["process", "network"]
 
 [[stores]]
